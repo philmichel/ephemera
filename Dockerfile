@@ -108,8 +108,15 @@ RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 # Set Calibre path for ebook-convert
 ENV CALIBRE_PATH=/opt/calibre
 
-# Note: Container starts as root to allow PUID/PGID modification
-# Entrypoint script will drop privileges to nodejs user via gosu
+# Pre-create writable directories owned by the bundled non-root user so the
+# container can also run with a non-root uid (e.g. Kubernetes runAsNonRoot),
+# where the entrypoint skips its user-management/gosu branch entirely
+RUN mkdir -p /app/data /app/downloads /app/ingest /app/.crawlee && \
+    chown -R nodejs:nodejs /app/data /app/downloads /app/ingest /app/.crawlee
+
+# Note: When started as root (plain docker), the entrypoint creates a
+# PUID/PGID user and drops privileges via gosu. When started as a non-root
+# uid, it runs the app directly as that user.
 
 # Expose application port (default 8286)
 EXPOSE 8286
